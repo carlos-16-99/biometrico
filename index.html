@@ -770,11 +770,16 @@
     const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhwb3FwZmdtcnBqcnB5cXBhdnd3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI4NTY4MDIsImV4cCI6MjEwODQzMjgwMn0.o-acuK47laVODMREnAhoWQH4qFJsMbR9ll6d-SV44J8";
     
     let supabaseClient = null;
-    try {
-      if (typeof supabase !== 'undefined' && supabase.createClient) {
-        supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    function getSupabase() {
+      if (!supabaseClient && typeof window.supabase !== 'undefined' && typeof window.supabase.createClient === 'function') {
+        try {
+          supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        } catch (err) {
+          console.error("Error inicializando Supabase:", err);
+        }
       }
-    } catch(e) {}
+      return supabaseClient;
+    }
 
     let scanStream = null, regStream = null, manStream = null;
     let fotoRefBlob = null;
@@ -907,16 +912,28 @@
     }
 
     function initFaceMesh() {
-      faceMesh = new FaceMesh({
-        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
-      });
-      faceMesh.setOptions({
-        maxNumFaces: 1,
-        refineLandmarks: true,
-        minDetectionConfidence: 0.7,
-        minTrackingConfidence: 0.7
-      });
-      faceMesh.onResults(onFaceResults);
+      if (typeof FaceMesh === 'undefined') {
+        console.warn("MediaPipe FaceMesh no disponible en este entorno.");
+        const st = document.getElementById('models-status');
+        if (st) st.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-amber-400"></i> <span class="text-amber-400">Modo contingencia / sin FaceMesh CDN</span>';
+        return false;
+      }
+      try {
+        faceMesh = new FaceMesh({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+        });
+        faceMesh.setOptions({
+          maxNumFaces: 1,
+          refineLandmarks: true,
+          minDetectionConfidence: 0.7,
+          minTrackingConfidence: 0.7
+        });
+        faceMesh.onResults(onFaceResults);
+        return true;
+      } catch (err) {
+        console.error("Error inicializando FaceMesh:", err);
+        return false;
+      }
     }
 
     function onFaceResults(results) {
@@ -928,15 +945,25 @@
     }
 
     window.onload = () => {
-      initFaceMesh();
-      renderCheckboxesCDA();
-      setFechasHoyFiltros();
-      inicializarFiltrosNominaFechaActual();
-      if ("geolocation" in navigator) {
-        navigator.geolocation.watchPosition(pos => {
-          currentLat = pos.coords.latitude;
-          currentLng = pos.coords.longitude;
-        });
+      try { getSupabase(); } catch (e) {}
+      try { initFaceMesh(); } catch (e) {}
+      try { renderCheckboxesCDA(); } catch (e) {}
+      try { setFechasHoyFiltros(); } catch (e) {}
+      try { inicializarFiltrosNominaFechaActual(); } catch (e) {}
+
+      if (window.isSecureContext && "geolocation" in navigator) {
+        try {
+          navigator.geolocation.watchPosition(
+            pos => {
+              currentLat = pos.coords.latitude;
+              currentLng = pos.coords.longitude;
+            },
+            err => {
+              console.warn("Geolocalización no disponible o denegada:", err.message);
+            },
+            { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+          );
+        } catch (e) {}
       }
     };
 
@@ -1025,9 +1052,12 @@
     }
 
     async function validarReglasMarcacion(empleadoId, tipoSolicitado) {
+      const db = getSupabase();
+      if (!db) return { valido: false, mensaje: "❌ Sin conexión a la base de datos." };
+
       const hoyStr = getHoyInputString();
 
-      const { data: marcacionesHoy } = await supabaseClient
+      const { data: marcacionesHoy } = await db
         .from('asistencias')
         .select('tipo')
         .eq('empleado_id', empleadoId)
@@ -1064,10 +1094,30 @@
       return { valido: true, mensaje: "OK" };
     }
 
+    async function solicitarCamaraSegura(constraintsList) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error("El navegador o contexto no soporta cámara (verifica HTTPS o permisos).");
+      }
+      let lastErr = null;
+      for (const constraints of constraintsList) {
+        try {
+          return await navigator.mediaDevices.getUserMedia(constraints);
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error("No se pudo acceder a la cámara.");
+    }
+
     async function abrirModalEscaner(tipo) {
       scanTipo = tipo;
       isProcessingScan = true; 
       currentLandmarks = null;
+
+      if (!faceMesh && !initFaceMesh()) {
+        alert("⚠️ El motor facial no cargó en este equipo. Usa 'Marcación Manual con Foto en Vivo (PIN)' o revisa la conexión.");
+        return;
+      }
       
       if (scanStream) {
         scanStream.getTracks().forEach(t => t.stop());
@@ -1091,10 +1141,14 @@
       document.getElementById('scan-oval-guide').className = "face-oval-guide";
       document.getElementById('modal-escaner').classList.remove('hidden');
 
-      await new Promise(resolve => setTimeout(resolve, 300));
+      await new Promise(resolve => setTimeout(resolve, 250));
 
       try {
-        scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 640, height: 480 } });
+        scanStream = await solicitarCamaraSegura([
+          { video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
+          { video: { facingMode: "user" }, audio: false },
+          { video: true, audio: false }
+        ]);
         video.srcObject = scanStream;
 
         video.onloadedmetadata = async () => {
@@ -1104,7 +1158,7 @@
           iniciarBucleEscaneo();
         };
       } catch (e) {
-        document.getElementById('scan-status').innerHTML = "<span class='text-rose-400'>❌ Error al acceder a la cámara. Revisa los permisos.</span>";
+        document.getElementById('scan-status').innerHTML = `<span class='text-rose-400'>❌ Error al acceder a la cámara (${e.message || 'permisos denegados'}).</span>`;
       }
     }
 
@@ -1127,6 +1181,7 @@
     }
 
     async function iniciarBucleEscaneo() {
+      const db = getSupabase();
       const video = document.getElementById('scan-video');
       const guide = document.getElementById('scan-oval-guide');
       const status = document.getElementById('scan-status');
@@ -1149,8 +1204,10 @@
           return;
         }
 
-        if (video.readyState === 4 && faceMesh) {
-          await faceMesh.send({ image: video });
+        if (video.readyState >= 2 && faceMesh && db) {
+          try {
+            await faceMesh.send({ image: video });
+          } catch (err) {}
 
           if (currentLandmarks) {
             const dOjoIzq = currentLandmarks[33].x;
@@ -1165,7 +1222,7 @@
               status.className = "text-xs font-bold text-amber-400";
               status.innerText = "⚠️ Por favor mira de frente sin girar el rostro";
             } else {
-              const { data: empleados } = await supabaseClient
+              const { data: empleados } = await db
                 .from('empleados')
                 .select('*')
                 .eq('activo', true)
@@ -1231,11 +1288,14 @@
                   ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
                   canvas.toBlob(async (blob) => {
-                    const fileName = `face_${empEncontrado.id}_${Date.now()}.jpg`;
-                    await supabaseClient.storage.from('fotos-asistencia').upload(fileName, blob, { contentType: 'image/jpeg' });
-                    const fotoUrl = `${SUPABASE_URL}/storage/v1/object/public/fotos-asistencia/${fileName}`;
+                    let fotoUrl = null;
+                    if (blob) {
+                      const fileName = `face_${empEncontrado.id}_${Date.now()}.jpg`;
+                      await db.storage.from('fotos-asistencia').upload(fileName, blob, { contentType: 'image/jpeg' });
+                      fotoUrl = `${SUPABASE_URL}/storage/v1/object/public/fotos-asistencia/${fileName}`;
+                    }
 
-                    await supabaseClient.from('asistencias').insert([{
+                    await db.from('asistencias').insert([{
                       empleado_id: empEncontrado.id,
                       tipo: scanTipo,
                       latitud: currentLat,
@@ -1276,13 +1336,22 @@
 
     async function abrirModalRegistroFacial() {
       const status = document.getElementById('reg-status');
+      if (!faceMesh && !initFaceMesh()) {
+        alert("⚠️ No se pudo inicializar FaceMesh en este navegador.");
+        return;
+      }
+
       status.className = "text-xs font-semibold text-zinc-300";
       status.innerText = "🎥 Encendiendo cámara para registro facial...";
       document.getElementById('reg-oval-guide').className = "face-oval-guide";
       document.getElementById('modal-registro-facial').classList.remove('hidden');
 
       try {
-        regStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 640, height: 480 } });
+        regStream = await solicitarCamaraSegura([
+          { video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
+          { video: { facingMode: "user" }, audio: false },
+          { video: true, audio: false }
+        ]);
         const video = document.getElementById('reg-video');
         video.srcObject = regStream;
         await video.play();
@@ -1293,7 +1362,7 @@
         };
       } catch (e) {
         status.className = "text-xs font-semibold text-rose-400";
-        status.innerText = "❌ No se pudo abrir la cámara en el dispositivo.";
+        status.innerText = `❌ No se pudo abrir la cámara (${e.message || 'permisos denegados'}).`;
       }
     }
 
@@ -1317,8 +1386,10 @@
 
       const trackFrame = async () => {
         if (!regStream) return;
-        if (video.readyState === 4 && faceMesh) {
-          await faceMesh.send({ image: video });
+        if (video.readyState >= 2 && faceMesh) {
+          try {
+            await faceMesh.send({ image: video });
+          } catch (err) {}
           if (currentLandmarks) guide.className = "face-oval-guide guide-success";
           else guide.className = "face-oval-guide";
         }
@@ -1374,14 +1445,18 @@
       const filtroExtras = document.getElementById('flt-extra-cda');
       const nomFiltroCda = document.getElementById('nom-filtro-cda');
 
-      container.innerHTML = listaCDAProyectados.map(cda => `
-        <label class="flex items-center gap-2 text-zinc-200 cursor-pointer">
-          <input type="checkbox" value="${cda}" class="chk-cda rounded text-lime-500 bg-zinc-950 border-zinc-800">
-          <span>${cda}</span>
-        </label>
-      `).join('');
+      if (container) {
+        container.innerHTML = listaCDAProyectados.map(cda => `
+          <label class="flex items-center gap-2 text-zinc-200 cursor-pointer">
+            <input type="checkbox" value="${cda}" class="chk-cda rounded text-lime-500 bg-zinc-950 border-zinc-800">
+            <span>${cda}</span>
+          </label>
+        `).join('');
+      }
 
-      singleSelect.innerHTML = `<option value="">-- Seleccionar 1 solo CDA --</option>` + listaCDAProyectados.map(cda => `<option value="${cda}">${cda}</option>`).join('');
+      if (singleSelect) {
+        singleSelect.innerHTML = `<option value="">-- Seleccionar 1 solo CDA --</option>` + listaCDAProyectados.map(cda => `<option value="${cda}">${cda}</option>`).join('');
+      }
 
       const opcionesFiltros = `<option value="TODOS">Todos los CDA / CEA</option>` + listaCDAProyectados.map(cda => `<option value="${cda}">${cda}</option>`).join('');
       if (filtroGlobal) filtroGlobal.innerHTML = opcionesFiltros;
@@ -1392,10 +1467,15 @@
     }
 
     function switchTab(tab) {
-      document.getElementById('view-kiosk').style.display = (tab === 'kiosk') ? 'block' : 'none';
-      document.getElementById('view-admin').style.display = (tab === 'admin') ? 'block' : 'none';
-      document.getElementById('tab-kiosk').className = (tab === 'kiosk') ? 'px-4 py-2 rounded-lg text-sm font-bold transition bg-lime-500 text-zinc-950 shadow-md shadow-lime-500/20' : 'px-4 py-2 rounded-lg text-sm font-bold transition text-zinc-400 hover:text-white';
-      document.getElementById('tab-admin').className = (tab === 'admin') ? 'px-4 py-2 rounded-lg text-sm font-bold transition bg-lime-500 text-zinc-950 shadow-md shadow-lime-500/20' : 'px-4 py-2 rounded-lg text-sm font-bold transition text-zinc-400 hover:text-white';
+      const kioskView = document.getElementById('view-kiosk');
+      const adminView = document.getElementById('view-admin');
+      const tabKiosk = document.getElementById('tab-kiosk');
+      const tabAdmin = document.getElementById('tab-admin');
+
+      if (kioskView) kioskView.style.display = (tab === 'kiosk') ? 'block' : 'none';
+      if (adminView) adminView.style.display = (tab === 'admin') ? 'block' : 'none';
+      if (tabKiosk) tabKiosk.className = (tab === 'kiosk') ? 'px-4 py-2 rounded-lg text-sm font-bold transition bg-lime-500 text-zinc-950 shadow-md shadow-lime-500/20' : 'px-4 py-2 rounded-lg text-sm font-bold transition text-zinc-400 hover:text-white';
+      if (tabAdmin) tabAdmin.className = (tab === 'admin') ? 'px-4 py-2 rounded-lg text-sm font-bold transition bg-lime-500 text-zinc-950 shadow-md shadow-lime-500/20' : 'px-4 py-2 rounded-lg text-sm font-bold transition text-zinc-400 hover:text-white';
     }
 
     async function switchAdminTab(subtab) {
@@ -1441,22 +1521,34 @@
         return;
       }
 
+      const db = getSupabase();
+      if (!db) {
+        err.innerText = "❌ No se pudo conectar con Supabase. Verifica la red o recarga la página.";
+        return;
+      }
+
       err.innerText = "🔍 Verificando credenciales...";
 
-      const { data, error } = await supabaseClient
-        .from('empleados')
-        .select('*')
-        .eq('id', user)
-        .eq('departamento', 'Administrador de CDA')
-        .single();
+      try {
+        const { data, error } = await db
+          .from('empleados')
+          .select('*')
+          .eq('id', user)
+          .eq('departamento', 'Administrador de CDA')
+          .single();
 
-      if (error || !data || data.password !== pass) {
-        err.innerText = "❌ Usuario o contraseña de Admin Secundario inválida.";
-      } else {
-        currentAdminRole = 'ADMIN_SECUNDARIO';
-        currentAdminCDA = data.cda_nombre || 'CDA MOTOS RUTA';
-        currentAdminUser = data;
-        iniciarSesionDashboard(`${data.nombre} (${currentAdminCDA})`);
+        if (error || !data || data.password !== pass) {
+          err.innerText = "❌ Usuario o contraseña de Admin Secundario inválida.";
+        } else if (data.activo === false) {
+          err.innerText = "⛔ Esta cuenta de Administrador está deshabilitada.";
+        } else {
+          currentAdminRole = 'ADMIN_SECUNDARIO';
+          currentAdminCDA = (data.cda_nombre || 'CDA MOTOS RUTA 44').split(',')[0].trim();
+          currentAdminUser = data;
+          iniciarSesionDashboard(`${data.nombre} (${currentAdminCDA})`);
+        }
+      } catch (e) {
+        err.innerText = "❌ Error de comunicación al validar credenciales.";
       }
     }
 
@@ -1471,14 +1563,14 @@
 
       if (currentAdminRole === 'ADMIN_SECUNDARIO') {
         if (optAdminCda) optAdminCda.style.display = 'none';
-        filtroCdaBox.classList.add('hidden');
+        if (filtroCdaBox) filtroCdaBox.classList.add('hidden');
       } else {
         if (optAdminCda) optAdminCda.style.display = 'block';
-        filtroCdaBox.classList.remove('hidden');
+        if (filtroCdaBox) filtroCdaBox.classList.remove('hidden');
       }
 
       document.getElementById('th-accion-emp').style.display = 'table-cell';
-      cargarListaPersonal();
+      switchAdminTab('empleados');
     }
 
     function logoutAdmin() {
@@ -1562,10 +1654,17 @@
         return;
       }
 
+      const db = getSupabase();
+      if (!db) {
+        status.className = "text-xs font-bold text-rose-400";
+        status.innerText = "❌ No hay conexión con Supabase.";
+        return;
+      }
+
       status.className = "text-xs font-semibold text-amber-400";
       status.innerText = "🔍 Verificando autorización y secuencia...";
 
-      const { data: emp, error } = await supabaseClient
+      const { data: emp, error } = await db
         .from('empleados')
         .select('*')
         .eq('id', doc)
@@ -1605,7 +1704,10 @@
       status.innerText = "🎥 Encendiendo cámara...";
 
       try {
-        manStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+        manStream = await solicitarCamaraSegura([
+          { video: { facingMode: "user" }, audio: false },
+          { video: true, audio: false }
+        ]);
         const video = document.getElementById('man-video');
         video.srcObject = manStream;
         await video.play();
@@ -1615,18 +1717,22 @@
         status.innerText = "✅ Cámara lista. Presiona 'Capturar Foto y Registrar Marcación'.";
       } catch(e) {
         status.className = "text-xs font-bold text-rose-400";
-        status.innerText = "❌ No se pudo encender la cámara en el dispositivo.";
+        status.innerText = `❌ No se pudo encender la cámara (${e.message || 'permisos denegados'}).`;
       }
     }
 
     async function tomarFotoYProcesarManual() {
+      const db = getSupabase();
+      if (!db) return;
+
       const doc = document.getElementById('man-doc').value.trim();
       const tipo = document.getElementById('man-tipo').value;
       const status = document.getElementById('man-status');
       const video = document.getElementById('man-video');
       const canvas = document.getElementById('man-canvas');
 
-      const { data: emp } = await supabaseClient.from('empleados').select('*').eq('id', doc).single();
+      const { data: emp } = await db.from('empleados').select('*').eq('id', doc).single();
+      if (!emp) return;
 
       status.className = "text-xs font-semibold text-amber-400";
       status.innerText = "📸 Procesando captura con marca de agua...";
@@ -1654,11 +1760,14 @@
       ctx.fillText(`FECHA: ${fechaStr} ${horaStr} | ${gpsStr} | TRABAJADOR: ${emp.nombre}`, 18, canvas.height - 20);
 
       canvas.toBlob(async (blob) => {
-        const fileName = `manual_${doc}_${Date.now()}.jpg`;
-        await supabaseClient.storage.from('fotos-asistencia').upload(fileName, blob, { contentType: 'image/jpeg' });
-        const fotoUrl = `${SUPABASE_URL}/storage/v1/object/public/fotos-asistencia/${fileName}`;
+        let fotoUrl = null;
+        if (blob) {
+          const fileName = `manual_${doc}_${Date.now()}.jpg`;
+          await db.storage.from('fotos-asistencia').upload(fileName, blob, { contentType: 'image/jpeg' });
+          fotoUrl = `${SUPABASE_URL}/storage/v1/object/public/fotos-asistencia/${fileName}`;
+        }
 
-        await supabaseClient.from('asistencias').insert([{
+        await db.from('asistencias').insert([{
           empleado_id: emp.id,
           tipo: tipo,
           latitud: currentLat,
@@ -1680,11 +1789,14 @@
         return;
       }
 
+      const db = getSupabase();
+      if (!db) return;
+
       const nuevoEstado = !estadoActual;
       const accionText = nuevoEstado ? "ACTIVAR" : "DESHABILITAR (Retiro/Inactivo)";
 
       if (confirm(`¿Estás seguro de que deseas ${accionText} al empleado con CC ${id}?`)) {
-        const { error } = await supabaseClient
+        const { error } = await db
           .from('empleados')
           .update({ activo: nuevoEstado })
           .eq('id', id);
@@ -1702,7 +1814,10 @@
       const autorizado = await solicitarAutorizacion();
       if (!autorizado) return;
 
-      const { data: e } = await supabaseClient.from('empleados').select('*').eq('id', id).single();
+      const db = getSupabase();
+      if (!db) return;
+
+      const { data: e } = await db.from('empleados').select('*').eq('id', id).single();
       if (!e) return;
 
       empleadoGestionPin = e;
@@ -1725,6 +1840,8 @@
 
     async function guardarPinYPermisoEmp() {
       if (!empleadoGestionPin) return;
+      const db = getSupabase();
+      if (!db) return;
 
       const permiso = document.getElementById('chk-permiso-manual-modal').checked;
       const pin = document.getElementById('input-pin-manual-modal').value.trim();
@@ -1734,7 +1851,7 @@
         return;
       }
 
-      await supabaseClient
+      await db
         .from('empleados')
         .update({ permitir_manual: permiso, pin_manual: pin })
         .eq('id', empleadoGestionPin.id);
@@ -1745,6 +1862,9 @@
     }
 
     async function guardarPersonal() {
+      const db = getSupabase();
+      if (!db) return alert("❌ No hay conexión con Supabase.");
+
       const doc = document.getElementById('emp-doc').value.trim();
       const nombre = document.getElementById('emp-nombre').value.trim();
       const cargo = document.getElementById('emp-cargo').value;
@@ -1779,7 +1899,7 @@
       let fotoUrlGuardada = null;
       if (fotoRefBlob) {
         const fileName = `ref_${doc}_${Date.now()}.jpg`;
-        await supabaseClient.storage.from('fotos-empleados').upload(fileName, fotoRefBlob, { contentType: 'image/jpeg' });
+        await db.storage.from('fotos-empleados').upload(fileName, fotoRefBlob, { contentType: 'image/jpeg' });
         fotoUrlGuardada = `${SUPABASE_URL}/storage/v1/object/public/fotos-empleados/${fileName}`;
       }
 
@@ -1799,7 +1919,7 @@
       status.className = "text-lime-400 font-semibold";
       status.innerText = "💾 Guardando información...";
 
-      const { error } = await supabaseClient.from('empleados').upsert([datosEmpleado]);
+      const { error } = await db.from('empleados').upsert([datosEmpleado]);
 
       if (error) {
         status.className = "text-rose-400 font-semibold";
@@ -1831,7 +1951,10 @@
     }
 
     async function editarPersonal(id) {
-      const { data: e } = await supabaseClient.from('empleados').select('*').eq('id', id).single();
+      const db = getSupabase();
+      if (!db) return;
+
+      const { data: e } = await db.from('empleados').select('*').eq('id', id).single();
       if (!e) return;
 
       editandoDocumentoId = e.id;
@@ -1863,8 +1986,10 @@
     }
 
     async function cargarListaPersonal() {
-      if(!supabaseClient) return;
-      let query = supabaseClient.from('empleados').select('*').order('nombre', { ascending: true });
+      const db = getSupabase();
+      if (!db) return;
+
+      let query = db.from('empleados').select('*').order('nombre', { ascending: true });
 
       if (currentAdminRole === 'ADMIN_SECUNDARIO') {
         query = query.ilike('cda_nombre', `%${currentAdminCDA}%`);
@@ -1926,6 +2051,9 @@
     }
 
     async function guardarNovedadRegistro(asistenciaId, empleadoId, fechaStr, inputElementId) {
+      const db = getSupabase();
+      if (!db) return;
+
       const textoNovedad = document.getElementById(inputElementId)?.value || '';
 
       if (!asistenciaId) {
@@ -1933,7 +2061,7 @@
         return;
       }
 
-      const { error } = await supabaseClient
+      const { error } = await db
         .from('asistencias')
         .update({ novedad: textoNovedad })
         .eq('id', asistenciaId);
@@ -1948,7 +2076,8 @@
     /* HISTORIAL DE ASISTENCIAS */
 
     async function cargarHistorialAsistencias() {
-      if (!supabaseClient) return;
+      const db = getSupabase();
+      if (!db) return;
 
       const tbody = document.getElementById('tabla-asistencias-body');
       tbody.innerHTML = `<tr><td colspan="13" class="p-4 text-center text-zinc-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Consultando seguimiento de personal...</td></tr>`;
@@ -1959,14 +2088,14 @@
       const filtroEstado = document.getElementById('flt-asis-estado')?.value || 'TODOS';
       const hoyStr = getHoyInputString();
 
-      const { data: marcaciones } = await supabaseClient
+      const { data: marcaciones } = await db
         .from('asistencias')
         .select('*')
         .gte('fecha_hora', inicioStr)
         .lte('fecha_hora', finStr)
         .order('fecha_hora', { ascending: true });
 
-      let queryEmp = supabaseClient.from('empleados').select('*').neq('departamento', 'Administrador de CDA').order('nombre', { ascending: true });
+      let queryEmp = db.from('empleados').select('*').neq('departamento', 'Administrador de CDA').order('nombre', { ascending: true });
       if (currentAdminRole === 'ADMIN_SECUNDARIO') {
         queryEmp = queryEmp.ilike('cda_nombre', `%${currentAdminCDA}%`);
       } else if (filtroCDA !== 'TODOS') {
@@ -2133,6 +2262,14 @@
       cargarHistorialAsistencias();
     }
 
+    function exportarExcelAsistencias() {
+      if (typeof XLSX === 'undefined') return alert("❌ Librería Excel no cargada.");
+      const tabla = document.getElementById('tabla-asistencias-excel');
+      if (!tabla) return;
+      const wb = XLSX.utils.table_to_book(tabla, { sheet: "Asistencias" });
+      XLSX.writeFile(wb, `Historial_Asistencias_${getHoyInputString()}.xlsx`);
+    }
+
     /* CONTROL LLEGADAS TARDES */
 
     function limpiarFiltrosLlegadasTardes() {
@@ -2143,8 +2280,17 @@
       cargarReporteLlegadasTardes();
     }
 
+    function exportarExcelLlegadasTardes() {
+      if (typeof XLSX === 'undefined') return alert("❌ Librería Excel no cargada.");
+      const tabla = document.getElementById('tabla-tardes-excel');
+      if (!tabla) return;
+      const wb = XLSX.utils.table_to_book(tabla, { sheet: "LlegadasTardes" });
+      XLSX.writeFile(wb, `Control_Llegadas_Tardes_${getHoyInputString()}.xlsx`);
+    }
+
     async function cargarReporteLlegadasTardes() {
-      if (!supabaseClient) return;
+      const db = getSupabase();
+      if (!db) return;
 
       const tbody = document.getElementById('tabla-llegadas-tardes-body');
       tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-zinc-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Verificando puntualidad...</td></tr>`;
@@ -2155,7 +2301,7 @@
       const filtroEstado = document.getElementById('flt-tardes-estado')?.value || 'TODOS';
       const hoyStr = getHoyInputString();
 
-      let queryEmp = supabaseClient.from('empleados').select('*').neq('departamento', 'Administrador de CDA').order('nombre', { ascending: true });
+      let queryEmp = db.from('empleados').select('*').neq('departamento', 'Administrador de CDA').order('nombre', { ascending: true });
       if (currentAdminRole === 'ADMIN_SECUNDARIO') {
         queryEmp = queryEmp.ilike('cda_nombre', `%${currentAdminCDA}%`);
       } else if (filtroCDA !== 'TODOS') {
@@ -2168,7 +2314,7 @@
         return;
       }
 
-      const { data: entradas } = await supabaseClient
+      const { data: entradas } = await db
         .from('asistencias')
         .select('*')
         .eq('tipo', 'Entrada al CDA')
@@ -2286,7 +2432,10 @@
     }
 
     async function cambiarHoraEstipuladaSupabase(empleadoId, nuevaHora) {
-      const { error } = await supabaseClient
+      const db = getSupabase();
+      if (!db) return;
+
+      const { error } = await db
         .from('empleados')
         .update({ hora_entrada_estipulada: nuevaHora })
         .eq('id', empleadoId);
@@ -2308,8 +2457,17 @@
       cargarReporteHorasExtras();
     }
 
+    function exportarExcelHorasExtras() {
+      if (typeof XLSX === 'undefined') return alert("❌ Librería Excel no cargada.");
+      const tabla = document.getElementById('tabla-extras-excel');
+      if (!tabla) return;
+      const wb = XLSX.utils.table_to_book(tabla, { sheet: "HorasExtras" });
+      XLSX.writeFile(wb, `Seguimiento_Horas_Extra_${getHoyInputString()}.xlsx`);
+    }
+
     async function cargarReporteHorasExtras() {
-      if (!supabaseClient) return;
+      const db = getSupabase();
+      if (!db) return;
 
       const tbody = document.getElementById('tabla-horas-extras-body');
       tbody.innerHTML = `<tr><td colspan="12" class="p-4 text-center text-zinc-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Calculando horas extra...</td></tr>`;
@@ -2320,7 +2478,7 @@
       const filtroEstado = document.getElementById('flt-extra-estado')?.value || 'TODOS';
       const hoyStr = getHoyInputString();
 
-      let queryEmp = supabaseClient.from('empleados').select('*').neq('departamento', 'Administrador de CDA').order('nombre', { ascending: true });
+      let queryEmp = db.from('empleados').select('*').neq('departamento', 'Administrador de CDA').order('nombre', { ascending: true });
       if (currentAdminRole === 'ADMIN_SECUNDARIO') {
         queryEmp = queryEmp.ilike('cda_nombre', `%${currentAdminCDA}%`);
       } else if (filtroCDA !== 'TODOS') {
@@ -2333,7 +2491,7 @@
         return;
       }
 
-      const { data: marcaciones } = await supabaseClient
+      const { data: marcaciones } = await db
         .from('asistencias')
         .select('*')
         .gte('fecha_hora', inicioStr)
@@ -2413,7 +2571,6 @@
               const tiempoExcedenteBrutoMs = tiempoNetoMs > JORNADA_BASE_MS ? (tiempoNetoMs - JORNADA_BASE_MS) : 0;
               const minutosExcedenteBruto = Math.floor(tiempoExcedenteBrutoMs / (1000 * 60));
               const minutosExtrasAplicados = calcularMinutosExtrasSegunRegla(minutosExcedenteBruto);
-              const tiempoExtrasMs = minutosExtrasAplicados * 60 * 1000;
 
               const entradaRealStr = entradaCDA.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false });
               const estipuladaLimpiaStr = horaEstipuladaStr.substring(0, 5);
@@ -2513,7 +2670,8 @@
     /* MÓDULO DE NÓMINA QUINCENAL DINÁMICO */
 
     async function precargarDatosNomina() {
-      if (!supabaseClient) return;
+      const db = getSupabase();
+      if (!db) return;
 
       const anio = document.getElementById('nom-filtro-anio').value;
       const mes = document.getElementById('nom-filtro-mes').value;
@@ -2525,14 +2683,14 @@
       const fechaInicio = `${anio}-${mes}-${diaInicio}T00:00:00`;
       const fechaFin = `${anio}-${mes}-${diaFin}T23:59:59`;
 
-      let queryEmp = supabaseClient.from('empleados').select('*').neq('departamento', 'Administrador de CDA').order('nombre', { ascending: true });
+      let queryEmp = db.from('empleados').select('*').neq('departamento', 'Administrador de CDA').order('nombre', { ascending: true });
       if (currentAdminRole === 'ADMIN_SECUNDARIO') {
         queryEmp = queryEmp.ilike('cda_nombre', `%${currentAdminCDA}%`);
       }
       const { data: empleados } = await queryEmp;
       cacheEmpleadosNomina = empleados || [];
 
-      const { data: asistencias } = await supabaseClient
+      const { data: asistencias } = await db
         .from('asistencias')
         .select('*')
         .gte('fecha_hora', fechaInicio)
@@ -2638,7 +2796,6 @@
         const salarioBaseMensual = cacheSalariosBase[emp.id] || 2300000;
         const valorAuxTransporteDiario = Math.round(249095 / 30);
 
-        let totalMinutosLaboradosNetos = 0;
         let totalMinutosExtrasDiurnas = 0;
         let totalMinutosExtrasNocturnas = 0;
         let diasLaboradosCount = 0;
@@ -2679,7 +2836,6 @@
 
               let descMs = (entDesc && salDesc && salDesc > entDesc) ? (salDesc - entDesc) : (1 * 60 * 60 * 1000);
               let netoMs = Math.max(0, totalMs - descMs);
-              totalMinutosLaboradosNetos += Math.floor(netoMs / (1000 * 60));
 
               laboradasStr = formatearMsAHorasMinutos(netoMs);
 
@@ -2899,6 +3055,10 @@
     }
 
     function exportarNominaExcel() {
+      if (typeof XLSX === 'undefined') {
+        alert("❌ Librería de Excel no cargada.");
+        return;
+      }
       if (!cacheEmpleadosNomina || cacheEmpleadosNomina.length === 0) {
         alert("⚠️ No hay datos de nómina cargados para exportar.");
         return;
@@ -2948,7 +3108,6 @@
           "Novedad / Observación"
         ]);
 
-        let totalMinutosLab = 0;
         let totalMinExtDiurnas = 0;
         let totalMinExtNocturnas = 0;
         let diasLaborados = 0;
@@ -2989,7 +3148,6 @@
 
               let descMs = (entDesc && salDesc && salDesc > entDesc) ? (salDesc - entDesc) : (1 * 60 * 60 * 1000);
               let netoMs = Math.max(0, totalMs - descMs);
-              totalMinutosLab += Math.floor(netoMs / (1000 * 60));
               laboradasStr = formatearMsAHorasMinutos(netoMs);
 
               const jornadaBaseMs = 7 * 60 * 60 * 1000;
@@ -3038,7 +3196,7 @@
         const valorHoraExtraDiurna = valorHoraOrdinaria * 1.25; 
         const valorHoraExtraNocturna = valorHoraOrdinaria * 1.75; 
         const pagoExtrasDiurnas = (totalMinExtDiurnas / 60) * valorHoraExtraDiurna;
-        const pagoExtrasNocturnas = (totalMinExtNocturnas / 60) * valorHoraExtraNocturna;
+        const pagoExtrasNocturnas = (totalMinExtNocturnas / 60) * valorHoraExtraNocturnas;
 
         const totalIngresos = subtotalDevengadoDias + totalAuxTransporteQuincenal + pagoExtrasDiurnas + pagoExtrasNocturnas;
         const deduccionSalud = Math.round(subtotalDevengadoDias * 0.04);
