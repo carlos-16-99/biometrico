@@ -18,10 +18,20 @@
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
 
   <style>
+    /* Respaldo crítico si falla o es bloqueado el CDN de Tailwind CSS */
+    .hidden { display: none !important; }
+    body {
+      background-color: #09090b;
+      color: #f1f5f9;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+    }
+    h1, h2, h3, h4, p, label, span { color: inherit; }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background-color: rgba(9, 9, 11, 0.95);
+      background-color: rgba(9, 9, 11, 0.96);
       z-index: 50;
       display: flex;
       flex-direction: column;
@@ -151,19 +161,19 @@
           <i class="fa-solid fa-xmark"></i>
         </button>
 
-        <h3 id="modal-titulo" class="text-lg font-bold text-lime-400">Escaneando Rostro...</h3>
+        <h3 id="modal-titulo" class="text-lg font-bold text-lime-400" style="color: #a3e635;">Escaneando Rostro...</h3>
 
         <div class="face-container">
-          <video id="scan-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+          <video id="scan-video" autoplay playsinline webkit-playsinline muted class="w-full h-full object-cover"></video>
           <canvas id="scan-canvas" class="absolute top-0 left-0 w-full h-full object-cover z-10"></canvas>
           
           <div class="face-guide-overlay">
             <div id="scan-oval-guide" class="face-oval-guide"></div>
-            <span id="scan-guide-msg" class="text-[10px] text-lime-400 font-bold tracking-widest uppercase mt-2 bg-black/80 px-2 py-0.5 rounded shadow">Mira de frente a la cámara</span>
+            <span id="scan-guide-msg" class="text-[10px] text-lime-400 font-bold tracking-widest uppercase mt-2 bg-black/80 px-2 py-0.5 rounded shadow" style="color: #a3e635;">Mira de frente a la cámara</span>
           </div>
         </div>
 
-        <div id="scan-status" class="text-sm font-semibold text-amber-400 min-h-[24px]">
+        <div id="scan-status" class="text-sm font-semibold text-amber-400 min-h-[24px]" style="color: #fbbf24;">
           <i class="fa-solid fa-spinner fa-spin mr-1"></i> Activando cámara...
         </div>
       </div>
@@ -176,7 +186,7 @@
           <i class="fa-solid fa-xmark"></i>
         </button>
 
-        <h3 class="text-lg font-bold text-amber-400 text-center"><i class="fa-solid fa-camera mr-2"></i>Captura de Marcación Manual</h3>
+        <h3 class="text-lg font-bold text-amber-400 text-center" style="color: #fbbf24;"><i class="fa-solid fa-camera mr-2"></i>Captura de Marcación Manual</h3>
         <p class="text-xs text-zinc-400 text-center">Toma de fotografía en el instante con marca de agua (Hora, Fecha y GPS)</p>
 
         <div class="space-y-3 pt-2">
@@ -207,7 +217,7 @@
 
             <div id="contenedor-camara-manual" class="hidden space-y-2 transition-all">
               <div class="relative w-full aspect-video bg-black rounded-xl overflow-hidden border border-amber-500">
-                <video id="man-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                <video id="man-video" autoplay playsinline webkit-playsinline muted class="w-full h-full object-cover"></video>
                 <canvas id="man-canvas" class="hidden"></canvas>
               </div>
               
@@ -217,7 +227,7 @@
             </div>
           </div>
 
-          <div id="man-status" class="text-xs text-center font-semibold min-h-[20px]"></div>
+          <div id="man-status" class="text-xs text-center font-semibold min-h-[20px]" style="color: #fbbf24;"></div>
         </div>
       </div>
     </div>
@@ -267,28 +277,28 @@
 
     <!-- MODAL REGISTRO FACIAL -->
     <div id="modal-registro-facial" class="modal-backdrop hidden">
-      <div class="bg-zinc-900 border-2 border-lime-500/50 rounded-2xl p-6 max-w-md w-full text-center space-y-4 shadow-2xl relative">
-        <button type="button" onclick="cerrarModalRegistroFacial()" class="absolute top-4 right-4 text-zinc-400 hover:text-white text-lg z-30">
+      <div class="bg-zinc-900 border-2 border-lime-500/50 rounded-2xl p-6 max-w-md w-full text-center space-y-4 shadow-2xl relative" style="background-color: #18181b; border-radius: 1rem; padding: 1.5rem; max-width: 28rem; width: 100%; text-align: center;">
+        <button type="button" onclick="cerrarModalRegistroFacial()" class="absolute top-4 right-4 text-zinc-400 hover:text-white text-lg z-30" style="color: #ffffff; background: #27272a; border: 1px solid #52525b; border-radius: 0.5rem; padding: 0.25rem 0.6rem;">
           <i class="fa-solid fa-xmark"></i>
         </button>
 
-        <h3 class="text-lg font-bold text-lime-400">Registrar Puntos Faciales</h3>
+        <h3 class="text-lg font-bold text-lime-400" style="color: #a3e635; margin: 0 0 0.5rem 0;">Registrar Puntos Faciales</h3>
 
         <div class="face-container">
-          <video id="reg-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+          <video id="reg-video" autoplay playsinline webkit-playsinline muted class="w-full h-full object-cover" style="width: 100%; height: 100%; object-fit: cover;"></video>
           <canvas id="reg-canvas" class="absolute top-0 left-0 w-full h-full object-cover z-10"></canvas>
 
           <div class="face-guide-overlay">
             <div id="reg-oval-guide" class="face-oval-guide"></div>
-            <span id="reg-guide-msg" class="text-[10px] text-lime-400 font-bold tracking-widest uppercase mt-2 bg-black/80 px-2 py-0.5 rounded shadow">Mira de frente sin inclinar la cabeza</span>
+            <span id="reg-guide-msg" class="text-[10px] text-lime-400 font-bold tracking-widest uppercase mt-2 bg-black/80 px-2 py-0.5 rounded shadow" style="color: #a3e635; background: rgba(0,0,0,0.8); padding: 2px 8px; border-radius: 4px; margin-top: 8px;">Mira de frente sin inclinar la cabeza</span>
           </div>
         </div>
 
-        <div id="reg-status" class="text-xs font-semibold text-zinc-300 min-h-[20px]">
+        <div id="reg-status" class="text-xs font-semibold text-zinc-300 min-h-[20px]" style="color: #fbbf24; margin: 0.75rem 0; font-size: 12px;">
           Ubícate frente a la cámara dentro de la guía y presiona "Capturar Rostro"
         </div>
 
-        <button type="button" onclick="capturarPatronFacial()" class="w-full bg-lime-500 hover:bg-lime-400 font-bold py-3 rounded-xl text-zinc-950 text-sm shadow-lg">
+        <button type="button" onclick="capturarPatronFacial()" class="w-full bg-lime-500 hover:bg-lime-400 font-bold py-3 rounded-xl text-zinc-950 text-sm shadow-lg" style="width: 100%; background-color: #84cc16; color: #09090b; font-weight: 700; padding: 0.75rem 1rem; border-radius: 0.75rem; border: none;">
           <i class="fa-solid fa-camera mr-2"></i> Capturar Rostro
         </button>
       </div>
@@ -656,7 +666,6 @@
         <!-- PESTAÑA NÓMINA QUINCENAL -->
         <div id="subview-nomina" class="hidden space-y-6 w-full">
           
-          <!-- Encabezado del Módulo de Nómina -->
           <div class="bg-zinc-900 border border-zinc-800 p-6 rounded-2xl flex flex-wrap justify-between items-center gap-4 shadow-xl">
             <div class="flex items-center gap-3">
               <div class="bg-lime-500/20 text-lime-400 p-3 rounded-xl border border-lime-500/30">
@@ -675,7 +684,6 @@
             </div>
           </div>
 
-          <!-- Sección de Directorio de Salarios Base (Desplegable) -->
           <div id="seccion-salarios-base" class="bg-zinc-900 border border-lime-500/40 p-5 rounded-2xl space-y-4 shadow-2xl">
             <div class="flex justify-between items-center border-b border-zinc-800 pb-3">
               <div class="flex items-center gap-2">
@@ -705,7 +713,6 @@
             </div>
           </div>
 
-          <!-- Barra de Filtros de Nómina -->
           <div class="bg-zinc-900 border border-zinc-800 p-4 rounded-2xl grid grid-cols-1 md:grid-cols-6 gap-3 text-xs">
             <div>
               <label class="block text-zinc-400 font-bold mb-1">CDA / CEA:</label>
@@ -753,10 +760,7 @@
             </div>
           </div>
 
-          <!-- CONTENEDOR DINÁMICO DE NÓMINA POR EMPLEADO -->
-          <div id="contenedor-nomina-empleados" class="space-y-6">
-            <!-- Se inyecta dinámicamente -->
-          </div>
+          <div id="contenedor-nomina-empleados" class="space-y-6"></div>
 
         </div>
 
@@ -810,7 +814,6 @@
       "GRUAS MOTO TRUCK"
     ];
 
-    /* Festivos oficiales de Colombia para 2026 */
     const FESTIVOS_COLOMBIA_2026 = [
       "2026-01-01", "2026-01-12", "2026-03-23", "2026-04-02", "2026-04-03",
       "2026-05-01", "2026-05-18", "2026-06-08", "2026-06-15", "2026-06-29",
@@ -820,7 +823,7 @@
 
     function esFestivoOdomingo(fechaStr) {
       const d = new Date(fechaStr + 'T00:00:00');
-      const diaSemana = d.getDay(); // 0 = Domingo
+      const diaSemana = d.getDay();
       if (diaSemana === 0) return { esFestivoDom: true, tipo: 'DOMINGO' };
       if (FESTIVOS_COLOMBIA_2026.includes(fechaStr)) return { esFestivoDom: true, tipo: 'FESTIVO' };
       return { esFestivoDom: false, tipo: 'LABORAL' };
@@ -1096,7 +1099,7 @@
 
     async function solicitarCamaraSegura(constraintsList) {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error("El navegador o contexto no soporta cámara (verifica HTTPS o permisos).");
+        throw new Error("El navegador o contexto no soporta cámara (verifica HTTPS o abre en Safari/Chrome).");
       }
       let lastErr = null;
       for (const constraints of constraintsList) {
@@ -1137,11 +1140,12 @@
       }
 
       document.getElementById('modal-titulo').innerText = `Marcación: ${tipo.toUpperCase()}`;
+      document.getElementById('scan-status').style.color = "#fbbf24";
       document.getElementById('scan-status').innerText = "🎥 Encendiendo cámara de alta precisión...";
       document.getElementById('scan-oval-guide').className = "face-oval-guide";
       document.getElementById('modal-escaner').classList.remove('hidden');
 
-      await new Promise(resolve => setTimeout(resolve, 250));
+      await new Promise(resolve => setTimeout(resolve, 200));
 
       try {
         scanStream = await solicitarCamaraSegura([
@@ -1149,16 +1153,26 @@
           { video: { facingMode: "user" }, audio: false },
           { video: true, audio: false }
         ]);
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+        video.muted = true;
         video.srcObject = scanStream;
 
         video.onloadedmetadata = async () => {
-          try { await video.play(); } catch(e) {}
-          isProcessingScan = false;
-          document.getElementById('scan-status').innerText = "👤 Mira de frente a la cámara...";
-          iniciarBucleEscaneo();
+          try {
+            await video.play();
+            isProcessingScan = false;
+            document.getElementById('scan-status').style.color = "#a3e635";
+            document.getElementById('scan-status').innerText = "👤 Mira de frente a la cámara...";
+            iniciarBucleEscaneo();
+          } catch (playErr) {
+            document.getElementById('scan-status').style.color = "#f43f5e";
+            document.getElementById('scan-status').innerText = `❌ Error al reproducir video: ${playErr.message}`;
+          }
         };
       } catch (e) {
-        document.getElementById('scan-status').innerHTML = `<span class='text-rose-400'>❌ Error al acceder a la cámara (${e.message || 'permisos denegados'}).</span>`;
+        document.getElementById('scan-status').style.color = "#f43f5e";
+        document.getElementById('scan-status').innerText = `❌ Error al acceder a la cámara (${e.name || 'Error'}: ${e.message || 'permisos denegados'}).`;
       }
     }
 
@@ -1198,7 +1212,7 @@
         if (Date.now() - inicioEscaneo > TIEMPO_LIMITE_MS && framesCoincidentes === 0) {
           isProcessingScan = true;
           guide.className = "face-oval-guide guide-danger";
-          status.className = "text-sm font-bold text-rose-400 animate-pulse";
+          status.style.color = "#f43f5e";
           status.innerText = "❌ ROSTRO NO RECONOCIDO O NO REGISTRADO";
           setTimeout(() => { cerrarModalEscaner(); }, 3500);
           return;
@@ -1219,7 +1233,7 @@
               framesCoincidentes = 0;
               empTemporalDetectado = null;
               guide.className = "face-oval-guide guide-warning";
-              status.className = "text-xs font-bold text-amber-400";
+              status.style.color = "#fbbf24";
               status.innerText = "⚠️ Por favor mira de frente sin girar el rostro";
             } else {
               const { data: empleados } = await db
@@ -1259,26 +1273,26 @@
 
                 const porcentaje = Math.min(100, Math.round((framesCoincidentes / FRAMES_REQUERIDOS) * 100));
                 guide.className = "face-oval-guide guide-warning";
-                status.className = "text-xs font-bold text-amber-400";
+                status.style.color = "#fbbf24";
                 status.innerText = `🔍 Identificando a ${empEncontrado.nombre.split(' ')[0]}... Mantén la mirada (${porcentaje}%)`;
 
                 if (framesCoincidentes >= FRAMES_REQUERIDOS) {
                   isProcessingScan = true;
 
-                  status.className = "text-xs font-semibold text-amber-300";
+                  status.style.color = "#fcd34d";
                   status.innerText = "📋 Verificando historial y secuencia de marcación...";
                   const checkReglas = await validarReglasMarcacion(empEncontrado.id, scanTipo);
 
                   if (!checkReglas.valido) {
                     guide.className = "face-oval-guide guide-danger";
-                    status.className = "text-xs font-bold text-rose-400 animate-bounce";
+                    status.style.color = "#f43f5e";
                     status.innerText = checkReglas.mensaje;
                     setTimeout(() => { cerrarModalEscaner(); }, 4000);
                     return;
                   }
 
                   guide.className = "face-oval-guide guide-success";
-                  status.className = "text-base font-bold text-lime-400 animate-pulse";
+                  status.style.color = "#a3e635";
                   status.innerText = `✅ ¡Hola ${empEncontrado.nombre.split(' ')[0]}! Rostro verificado. Registrando...`;
 
                   const canvas = document.getElementById('scan-canvas');
@@ -1313,7 +1327,7 @@
                 framesCoincidentes = 0;
                 empTemporalDetectado = null;
                 guide.className = "face-oval-guide guide-warning";
-                status.className = "text-xs font-semibold text-amber-400";
+                status.style.color = "#fbbf24";
                 status.innerText = "🔍 Analizando rasgos faciales...";
               }
             }
@@ -1321,7 +1335,7 @@
             framesCoincidentes = 0;
             empTemporalDetectado = null;
             guide.className = "face-oval-guide";
-            status.className = "text-xs font-semibold text-amber-400";
+            status.style.color = "#fbbf24";
             status.innerText = "👤 Ubica tu cara dentro de la guía...";
           }
         }
@@ -1337,14 +1351,19 @@
     async function abrirModalRegistroFacial() {
       const status = document.getElementById('reg-status');
       if (!faceMesh && !initFaceMesh()) {
-        alert("⚠️ No se pudo inicializar FaceMesh en este navegador.");
+        alert("⚠️ No se pudo inicializar FaceMesh en este navegador (verifica conexión a cdn.jsdelivr.net).");
         return;
       }
 
-      status.className = "text-xs font-semibold text-zinc-300";
+      status.style.color = "#fbbf24";
       status.innerText = "🎥 Encendiendo cámara para registro facial...";
       document.getElementById('reg-oval-guide').className = "face-oval-guide";
       document.getElementById('modal-registro-facial').classList.remove('hidden');
+
+      if (regStream) {
+        regStream.getTracks().forEach(t => t.stop());
+        regStream = null;
+      }
 
       try {
         regStream = await solicitarCamaraSegura([
@@ -1353,16 +1372,25 @@
           { video: true, audio: false }
         ]);
         const video = document.getElementById('reg-video');
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+        video.muted = true;
         video.srcObject = regStream;
-        await video.play();
 
-        video.onloadedmetadata = () => {
-          status.innerText = "Ubícate dentro del croquis de frente y presiona 'Capturar Rostro'";
-          bucleMonitoreoRegistro();
+        video.onloadedmetadata = async () => {
+          try {
+            await video.play();
+            status.style.color = "#a3e635";
+            status.innerText = "Ubícate dentro del croquis de frente y presiona 'Capturar Rostro'";
+            bucleMonitoreoRegistro();
+          } catch (playErr) {
+            status.style.color = "#f43f5e";
+            status.innerText = `❌ Error al reproducir cámara: ${playErr.message}`;
+          }
         };
       } catch (e) {
-        status.className = "text-xs font-semibold text-rose-400";
-        status.innerText = `❌ No se pudo abrir la cámara (${e.message || 'permisos denegados'}).`;
+        status.style.color = "#f43f5e";
+        status.innerText = `❌ No se pudo abrir la cámara (${e.name || 'Error'}: ${e.message || 'permisos denegados'}).`;
       }
     }
 
@@ -1403,7 +1431,7 @@
       const video = document.getElementById('reg-video');
 
       if (!currentLandmarks) {
-        status.className = "text-xs font-bold text-rose-400";
+        status.style.color = "#f43f5e";
         status.innerText = "❌ No se detecta rostro dentro de la guía. Mira directamente a la cámara.";
         return;
       }
@@ -1414,7 +1442,7 @@
       const simetria = Math.abs((centroNariz - dOjoIzq) - (dOjoDer - centroNariz));
 
       if (simetria > 0.07) {
-        status.className = "text-xs font-bold text-rose-400";
+        status.style.color = "#f43f5e";
         status.innerText = "❌ Rostro inclinado o de lado. Ponte completamente de frente.";
         return;
       }
@@ -1430,7 +1458,7 @@
       canvas.toBlob((blob) => {
         fotoRefBlob = blob;
         document.getElementById('lbl-biometrico-status').innerText = "✅ Puntos Faciales de Alta Precisión Capturados";
-        status.className = "text-xs font-bold text-lime-400";
+        status.style.color = "#a3e635";
         status.innerText = "✅ Patrón vectorial extraído con éxito. Guardando...";
         setTimeout(() => { cerrarModalRegistroFacial(); }, 1200);
       }, 'image/jpeg', 0.85);
@@ -1649,19 +1677,19 @@
       const status = document.getElementById('man-status');
 
       if (!doc || !pin) {
-        status.className = "text-xs font-bold text-rose-400";
+        status.style.color = "#f43f5e";
         status.innerText = "❌ Ingresa tu Cédula y PIN antes de encender la cámara.";
         return;
       }
 
       const db = getSupabase();
       if (!db) {
-        status.className = "text-xs font-bold text-rose-400";
+        status.style.color = "#f43f5e";
         status.innerText = "❌ No hay conexión con Supabase.";
         return;
       }
 
-      status.className = "text-xs font-semibold text-amber-400";
+      status.style.color = "#fbbf24";
       status.innerText = "🔍 Verificando autorización y secuencia...";
 
       const { data: emp, error } = await db
@@ -1671,32 +1699,32 @@
         .single();
 
       if (error || !emp) {
-        status.className = "text-xs font-bold text-rose-400";
+        status.style.color = "#f43f5e";
         status.innerText = "❌ Trabajador no registrado en el sistema.";
         return;
       }
 
       if (emp.activo === false) {
-        status.className = "text-xs font-bold text-rose-400";
+        status.style.color = "#f43f5e";
         status.innerText = "⛔ TRABAJADOR INACTIVO / DESHABILITADO.";
         return;
       }
 
       if (emp.permitir_manual !== true) {
-        status.className = "text-xs font-bold text-rose-400";
+        status.style.color = "#f43f5e";
         status.innerText = "⛔ ACCESO DENEGADO: No tienes permiso activo otorgado por el Administrador.";
         return;
       }
 
       if (emp.pin_manual !== pin) {
-        status.className = "text-xs font-bold text-rose-400";
+        status.style.color = "#f43f5e";
         status.innerText = "❌ PIN de Contingencia incorrecto.";
         return;
       }
 
       const checkReglas = await validarReglasMarcacion(emp.id, tipo);
       if (!checkReglas.valido) {
-        status.className = "text-xs font-bold text-rose-400";
+        status.style.color = "#f43f5e";
         status.innerText = checkReglas.mensaje;
         return;
       }
@@ -1709,15 +1737,26 @@
           { video: true, audio: false }
         ]);
         const video = document.getElementById('man-video');
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+        video.muted = true;
         video.srcObject = manStream;
-        await video.play();
-        document.getElementById('contenedor-camara-manual').classList.remove('hidden');
-        document.getElementById('btn-abrir-camara-manual').classList.add('hidden');
-        status.className = "text-xs font-bold text-lime-400";
-        status.innerText = "✅ Cámara lista. Presiona 'Capturar Foto y Registrar Marcación'.";
+
+        video.onloadedmetadata = async () => {
+          try {
+            await video.play();
+            document.getElementById('contenedor-camara-manual').classList.remove('hidden');
+            document.getElementById('btn-abrir-camara-manual').classList.add('hidden');
+            status.style.color = "#a3e635";
+            status.innerText = "✅ Cámara lista. Presiona 'Capturar Foto y Registrar Marcación'.";
+          } catch (playErr) {
+            status.style.color = "#f43f5e";
+            status.innerText = `❌ Error al reproducir video: ${playErr.message}`;
+          }
+        };
       } catch(e) {
-        status.className = "text-xs font-bold text-rose-400";
-        status.innerText = `❌ No se pudo encender la cámara (${e.message || 'permisos denegados'}).`;
+        status.style.color = "#f43f5e";
+        status.innerText = `❌ No se pudo encender la cámara (${e.name || 'Error'}: ${e.message || 'permisos denegados'}).`;
       }
     }
 
@@ -1734,7 +1773,7 @@
       const { data: emp } = await db.from('empleados').select('*').eq('id', doc).single();
       if (!emp) return;
 
-      status.className = "text-xs font-semibold text-amber-400";
+      status.style.color = "#fbbf24";
       status.innerText = "📸 Procesando captura con marca de agua...";
 
       const ctx = canvas.getContext('2d');
@@ -1776,7 +1815,7 @@
           novedad: ""
         }]);
 
-        status.className = "text-sm font-bold text-lime-400 animate-bounce";
+        status.style.color = "#a3e635";
         status.innerText = `¡HOLA ${emp.nombre.toUpperCase()}! MARCACIÓN MANUAL [${tipo.toUpperCase()}] REGISTRADA EXITOSAMENTE.`;
 
         setTimeout(() => { cerrarModalManual(); }, 3000);
@@ -2073,8 +2112,6 @@
       }
     }
 
-    /* HISTORIAL DE ASISTENCIAS */
-
     async function cargarHistorialAsistencias() {
       const db = getSupabase();
       if (!db) return;
@@ -2270,8 +2307,6 @@
       XLSX.writeFile(wb, `Historial_Asistencias_${getHoyInputString()}.xlsx`);
     }
 
-    /* CONTROL LLEGADAS TARDES */
-
     function limpiarFiltrosLlegadasTardes() {
       setFechasHoyFiltros();
       document.getElementById('flt-tardes-nombre').value = '';
@@ -2446,8 +2481,6 @@
         cargarReporteLlegadasTardes();
       }
     }
-
-    /* SEGUIMIENTO HORAS EXTRA */
 
     function limpiarFiltrosHorasExtras() {
       setFechasHoyFiltros();
@@ -2666,8 +2699,6 @@
         `;
       }).join('');
     }
-
-    /* MÓDULO DE NÓMINA QUINCENAL DINÁMICO */
 
     async function precargarDatosNomina() {
       const db = getSupabase();
@@ -2936,7 +2967,6 @@
               <span class="text-xs bg-zinc-800 text-zinc-300 px-3 py-1 rounded-lg font-mono border border-zinc-700">Ciclo Quincenal: ${periodoTexto}</span>
             </div>
 
-            <!-- TABLA DIARIA -->
             <div class="overflow-x-auto max-h-72 overflow-y-auto">
               <table class="w-full text-left text-xs text-zinc-300 whitespace-nowrap">
                 <thead class="bg-zinc-950 uppercase text-zinc-400 border-b border-zinc-800 sticky top-0">
@@ -2957,7 +2987,6 @@
               </table>
             </div>
 
-            <!-- CALCULADORA DE LIQUIDACIÓN QUINCENAL -->
             <div class="bg-zinc-950 border border-lime-500/30 p-4 rounded-xl space-y-4">
               <div class="flex justify-between items-center flex-wrap gap-2 border-b border-zinc-800 pb-2">
                 <h4 class="text-xs font-bold text-lime-400 uppercase tracking-wider">
