@@ -1494,17 +1494,24 @@
       if (nomFiltroCda) nomFiltroCda.innerHTML = opcionesFiltros;
     }
 
-    function switchTab(tab) {
-      const kioskView = document.getElementById('view-kiosk');
-      const adminView = document.getElementById('view-admin');
-      const tabKiosk = document.getElementById('tab-kiosk');
-      const tabAdmin = document.getElementById('tab-admin');
+function switchTab(tab) {
+  const kioskView = document.getElementById('view-kiosk');
+  const adminView = document.getElementById('view-admin');
+  const tabKiosk = document.getElementById('tab-kiosk');
+  const tabAdmin = document.getElementById('tab-admin');
 
-      if (kioskView) kioskView.style.display = (tab === 'kiosk') ? 'block' : 'none';
-      if (adminView) adminView.style.display = (tab === 'admin') ? 'block' : 'none';
-      if (tabKiosk) tabKiosk.className = (tab === 'kiosk') ? 'px-4 py-2 rounded-lg text-sm font-bold transition bg-lime-500 text-zinc-950 shadow-md shadow-lime-500/20' : 'px-4 py-2 rounded-lg text-sm font-bold transition text-zinc-400 hover:text-white';
-      if (tabAdmin) tabAdmin.className = (tab === 'admin') ? 'px-4 py-2 rounded-lg text-sm font-bold transition bg-lime-500 text-zinc-950 shadow-md shadow-lime-500/20' : 'px-4 py-2 rounded-lg text-sm font-bold transition text-zinc-400 hover:text-white';
-    }
+  if (tab === 'kiosk') {
+    if (kioskView) { kioskView.classList.remove('hidden'); kioskView.style.display = ''; }
+    if (adminView) { adminView.classList.add('hidden'); adminView.style.display = ''; }
+    if (tabKiosk) tabKiosk.className = 'px-4 py-2 rounded-lg text-sm font-bold transition bg-lime-500 text-zinc-950 shadow-md shadow-lime-500/20';
+    if (tabAdmin) tabAdmin.className = 'px-4 py-2 rounded-lg text-sm font-bold transition text-zinc-400 hover:text-white';
+  } else {
+    if (adminView) { adminView.classList.remove('hidden'); adminView.style.display = ''; }
+    if (kioskView) { kioskView.classList.add('hidden'); kioskView.style.display = ''; }
+    if (tabAdmin) tabAdmin.className = 'px-4 py-2 rounded-lg text-sm font-bold transition bg-lime-500 text-zinc-950 shadow-md shadow-lime-500/20';
+    if (tabKiosk) tabKiosk.className = 'px-4 py-2 rounded-lg text-sm font-bold transition text-zinc-400 hover:text-white';
+  }
+}
 
     async function switchAdminTab(subtab) {
       const tabs = ['empleados', 'asistencias', 'llegadas-tardes', 'horas-extras', 'nomina'];
