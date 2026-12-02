@@ -2839,7 +2839,7 @@ function calcularMinutosExtrasSegunRegla(minutosExcedenteBruto) {
               let totalMs = salObj - inicioConteo;
               if (totalMs < 0) totalMs = 0;
 
-              let descMs = (entDesc && salDesc && salDesc > entDesc) ? (salDesc - entDesc) : (1 * 60 * 60 * 1000);
+              let descMs = (entDesc && salDesc && salDesc > entDesc) ? (salDesc - entDesc) : 0;
               let netoMs = Math.max(0, totalMs - descMs);
 
               laboradasStr = formatearMsAHorasMinutos(netoMs);
@@ -3151,7 +3151,7 @@ function calcularMinutosExtrasSegunRegla(minutosExcedenteBruto) {
               let totalMs = salObj - inicioConteo;
               if (totalMs < 0) totalMs = 0;
 
-              let descMs = (entDesc && salDesc && salDesc > entDesc) ? (salDesc - entDesc) : (1 * 60 * 60 * 1000);
+              let descMs = (entDesc && salDesc && salDesc > entDesc) ? (salDesc - entDesc) : 0;
               let netoMs = Math.max(0, totalMs - descMs);
               laboradasStr = formatearMsAHorasMinutos(netoMs);
 
