@@ -885,14 +885,21 @@
       return `${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m`;
     }
 
-    function calcularMinutosExtrasSegunRegla(minutosExcedenteBruto) {
-      if (!minutosExcedenteBruto || minutosExcedenteBruto <= 15) {
+function calcularMinutosExtrasSegunRegla(minutosExcedenteBruto) {
+      if (!minutosExcedenteBruto || minutosExcedenteBruto < 15) {
         return 0;
-      } else if (minutosExcedenteBruto > 15 && minutosExcedenteBruto <= 40) {
-        return 30;
-      } else {
-        return Math.ceil(minutosExcedenteBruto / 60) * 60;
       }
+      const horasCompletas = Math.floor(minutosExcedenteBruto / 60);
+      const residuoMinutos = minutosExcedenteBruto % 60;
+
+      let extraResiduo = 0;
+      if (residuoMinutos >= 15 && residuoMinutos <= 30) {
+        extraResiduo = 30;
+      } else if (residuoMinutos > 30) {
+        extraResiduo = 60;
+      }
+
+      return (horasCompletas * 60) + extraResiduo;
     }
 
     function generarOpcionesHoras24h() {
