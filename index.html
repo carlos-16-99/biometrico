@@ -2569,8 +2569,6 @@ function calcularMinutosExtrasSegunRegla(minutosExcedenteBruto) {
               let tiempoDescansoMs = 0;
               if (entradaDescanso && salidaDescanso && salidaDescanso > entradaDescanso) {
                 tiempoDescansoMs = salidaDescanso - entradaDescanso;
-              } else {
-                tiempoDescansoMs = 1 * 60 * 60 * 1000;
               }
 
               const tiempoNetoMs = Math.max(0, tiempoTotalMs - tiempoDescansoMs);
